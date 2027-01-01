@@ -270,16 +270,6 @@
         align-items: end;
         gap: 8px 24px;
       }
-      #quick {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 190px 160px auto;
-        gap: 8px;
-        margin-top: 18px;
-      }
-      #quick input,
-      #quick select {
-        border-color: transparent;
-      }
       #week {
         display: grid;
         grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px;
@@ -312,13 +302,6 @@
         color: var(--bg);
       }
       @media (max-width: 640px) {
-        #quick {
-          grid-template-columns: 1fr 1fr;
-        }
-        #q-title,
-        #quick button {
-          grid-column: 1/-1;
-        }
         #week {
           grid-template-columns: 28px repeat(7, minmax(0, 1fr)) 28px;
           gap: 1px;
@@ -331,13 +314,6 @@
           <h1 id="date"></h1>
           <p id="sum" role="status"></p>
         </div>
-        <form id="quick" novalidate>
-          <input id="q-title" aria-label="New task" placeholder="Add a task and press Enter" autocomplete="off" /><select
-            id="q-proj"
-            aria-label="Project"
-          ></select
-          ><input id="q-plan" type="date" aria-label="Do date" /><button class="main">Add</button>
-        </form>
         <nav id="week" aria-label="Pick a day"></nav>
       </div>
     </header>
@@ -1261,18 +1237,14 @@
             drawDay();
             drawTl();
           }
-          for (const id of ["q-proj", "t-projectId"]) {
-            const s = $(id),
+          {
+            const s = $("t-projectId"),
               v = s.value;
             s.innerHTML =
               P.filter((p) => !p.archived)
                 .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
                 .join("") + '<option value="">Other</option>';
             if ([...s.options].some((o) => o.value === v)) s.value = v;
-            if (id === "q-proj" && !s.dataset.set && P.length) {
-              s.selectedIndex = 0;
-              s.dataset.set = 1;
-            }
           }
           if (key) document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
         }
@@ -1287,7 +1259,7 @@
           $("day").innerHTML =
             `<h2>${sel === T ? "Today" : WD[dow(sel)] + " " + md(sel)}</h2>` +
             (a ||
-              `<p class="empty">${r.rest.length + r.done.length ? "All done for this day!" : K.length ? "Nothing here yet. Pick a task below or add a new one above." : "No tasks yet. Add your first one above, or load a backup at the bottom."}</p>`) +
+              `<p class="empty">${r.rest.length + r.done.length ? "All done for this day!" : K.length ? "Nothing here yet. Pick a task below, or add one with + Task in the timeline." : "No tasks yet. Add a project in the timeline, then press + Task. Or load a backup at the bottom."}</p>`) +
             sec("In progress", r.run, (t) => item(t)) +
             sec("Done", r.rest, (t) => item(t, "", true)) +
             (r.rest.length ? r.done.map((t) => item(t)).join("") : sec("Done", r.done, (t) => item(t))) +
@@ -1545,28 +1517,6 @@
           put("tasks/" + t.id, null);
           toast("Task deleted", () => saveT(t));
         };
-        $("quick").onsubmit = (e) => {
-          e.preventDefault();
-          const title = $("q-title").value.trim();
-          if (!title) return $("q-title").focus();
-          if (!db || state !== "ok") return toast("Still connecting. Try again in a moment.");
-          saveT({
-            id: newId(),
-            title,
-            projectId: $("q-proj").value,
-            plan: $("q-plan").value,
-            due: "",
-            start: "",
-            repeat: 0,
-            total: 0,
-            count: 0,
-            note: "",
-            done: false,
-            doneOn: "",
-          });
-          $("q-title").value = "";
-          $("q-title").focus();
-        };
         $("find").oninput = () => state === "ok" && drawTl();
         $("cols").innerHTML = COL.map(
           (c, i) => `<label style="--c:${c}"><input type="radio" name="c" id="p-c${i}" value="${c}" aria-label="Colour ${i + 1}"></label>`
@@ -1642,7 +1592,6 @@
           document.body.className = "";
           db = store;
           state = "ok";
-          $("q-plan").value = T;
           store.watch("projects", (a) => (P = a.sort((x, y) => (x.order || 0) - (y.order || 0))));
           store.watch("tasks", (a) => {
             K = a;
