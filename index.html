@@ -686,6 +686,23 @@
         outline: 3px solid var(--ink);
         outline-offset: 2px;
       }
+      #tf .half {
+        position: relative;
+      }
+      #tf .none:not(:focus)::-webkit-datetime-edit {
+        opacity: 0;
+      }
+      #tf .half:has(.none:not(:focus))::after {
+        content: "안 정함";
+        position: absolute;
+        left: 13px;
+        bottom: 11px;
+        color: var(--soft);
+        font-weight: 400;
+        font-size: 16px;
+        line-height: 22px;
+        pointer-events: none;
+      }
       #toast {
         position: fixed;
         left: 50%;
@@ -721,7 +738,7 @@
         <label class="half"
           >반복<small>완료하면 다음 날짜로</small
           ><select id="t-repeat">
-            <option value="">없음</option>
+            <option value="0">없음</option>
             <option value="1">매일</option>
             <option value="7">매주</option>
           </select></label
@@ -1258,11 +1275,17 @@
           if (d.here) return change(get(d.here), { plan: sel }, `${md(sel)}에 하기로 했어요`);
         });
         const F = ["title", "projectId", "plan", "due", "start", "repeat", "total", "count", "note"];
+        /* Safari shows today's date, faded, in an empty date box: say "안 정함" there */
+        const emptyDates = () => ["t-plan", "t-due", "t-start"].forEach((i) => $(i).classList.toggle("none", !$(i).value));
+        for (const i of ["t-plan", "t-due", "t-start"]) $(i).addEventListener("input", emptyDates);
         function openT(t, draft) {
           if (!t) return;
           editing = t.id || null;
           const v = draft || t;
           for (const k of F) $("t-" + k).value = v[k] ?? "";
+          $("t-repeat").value = String(+v.repeat || 0);
+          for (const k of ["total", "count"]) if (!+v[k]) $("t-" + k).value = "";
+          emptyDates();
           $("td-h").textContent = editing ? "할 일 고치기" : "새 할 일";
           $("t-del").hidden = !editing;
           $("t-err").hidden = true;
