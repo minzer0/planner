@@ -1236,7 +1236,7 @@
           const move = (t) => `<button class="act" data-k="m${esc(t.id)}" data-move="${esc(t.id)}">Tomorrow</button>`;
           const none = live().filter((t) => !t.plan && !t.due && !t.start && !t.repeat);
           const a =
-            sec("Overdue", r.late, (t) => item(t)) + sec("To do", r.todo, (t) => item(t, sel === T && t.due !== T && !t.repeat ? move(t) : ""));
+            sec("Overdue", r.late, (t) => item(t)) + sec("To do", r.todo, (t) => item(t, sel === T && t.due !== T && !t.repeat && !t.start ? move(t) : ""));
           $("day").innerHTML =
             `<h2>${sel === T ? "Today" : WD[dow(sel)] + " " + md(sel)}</h2>` +
             (a ||
