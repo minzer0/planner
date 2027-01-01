@@ -469,8 +469,11 @@
           background: var(--ink);
           color: var(--bg);
         }
+        .go {
+          white-space: nowrap;
+        }
         #find {
-          flex: 1 1 150px;
+          flex: 1 1 120px;
         }
         #tl {
           position: relative;
@@ -562,6 +565,10 @@
           font-size: 14px;
           line-height: 20px;
         }
+        .row.off > span,
+        .row.off .soft {
+          color: light-dark(#8a8287, #918a8f);
+        }
         .row u {
           position: absolute;
           top: 26px;
@@ -569,6 +576,9 @@
           min-width: 13px;
           border-radius: 7px;
           background: var(--c);
+        }
+        .row u.off {
+          background: light-dark(#cdc7ca, #6c666a);
         }
         .chips {
           display: flex;
@@ -591,7 +601,10 @@
         </div>
         <div class="bar">
           <input id="find" type="search" placeholder="Search tasks" aria-label="Search tasks" /><span id="zoom" role="group" aria-label="Range"></span
-          ><button data-go="-1" aria-label="Earlier">←</button><button data-go="0">Today</button><button data-go="1" aria-label="Later">→</button>
+          ><span class="go"
+            ><button data-go="-1" aria-label="Earlier">←</button> <button data-go="0">Today</button>
+            <button data-go="1" aria-label="Later">→</button></span
+          >
         </div>
         <div id="tl"></div>
         <div id="past"></div>
@@ -654,6 +667,7 @@
       }
       .foot {
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
       }
       .foot :first-child {
@@ -769,7 +783,8 @@
         <label>Notes<textarea id="t-note" rows="3"></textarea></label>
         <p id="t-err" class="bad" role="alert" hidden></p>
         <div class="foot">
-          <button type="button" id="t-del">Delete</button><button type="button" data-close>Cancel</button><button class="main">Save</button>
+          <button type="button" id="t-del">Delete</button><button type="button" id="t-re">Reopen</button
+          ><button type="button" data-close>Cancel</button><button class="main">Save</button>
         </div>
       </form>
     </dialog>
@@ -1072,8 +1087,10 @@
           return logOf(t).includes(d) || (!!o && !(endOf(t) && d > endOf(t)) && logOf(t).some(inRound(t, o)));
         };
         const nextRound = (t) => {
-          const o = roundOf(t, T);
-          return !o ? anchorOf(t) : ticked(t, T) ? add(o, t.repeat) : o;
+          const l = logOf(t);
+          let o = roundOf(t, T) || anchorOf(t);
+          for (let i = 0; i < 1000 && l.some(inRound(t, o)); i++) o = add(o, t.repeat);
+          return o;
         };
         const roundsLeft = (t) => {
           const e = endOf(t),
@@ -1186,7 +1203,7 @@
           $("day").innerHTML =
             `<h2>${sel === T ? "Today" : WD[dow(sel)] + " " + md(sel)}</h2>` +
             (a ||
-              `<p class="empty">${K.length ? "Nothing here yet. Pick a task below or add a new one above." : "No tasks yet. Add your first one above, or load a backup at the bottom."}</p>`) +
+              `<p class="empty">${r.rest.length + r.done.length ? "All done for this day!" : K.length ? "Nothing here yet. Pick a task below or add a new one above." : "No tasks yet. Add your first one above, or load a backup at the bottom."}</p>`) +
             sec("In progress", r.run, (t) => item(t)) +
             sec("Done", r.rest, (t) => item(t, "", true)) +
             (r.rest.length ? r.done.map((t) => item(t)).join("") : sec("Done", r.done, (t) => item(t))) +
@@ -1215,39 +1232,54 @@
           }
           if (T >= from && T <= end) g += `<i class="t" style="left:${x(T) + 50 / span}%"></i>`;
           const lane = (p, id) => {
-            let a = live().filter(
-              (t) => (id ? t.projectId === id : !proj(t.projectId)) && (!q || (t.title + " " + (t.note || "")).toLowerCase().includes(q))
+            let a = K.filter(
+              (t) =>
+                !proj(t.projectId)?.archived &&
+                (id ? t.projectId === id : !proj(t.projectId)) &&
+                (!q || (t.title + " " + (t.note || "")).toLowerCase().includes(q))
             );
             if (!a.length && (q || !id)) return "";
             const dated = a
-              .filter((t) => t.start || t.plan || t.due || t.repeat)
+              .filter((t) => t.start || t.plan || t.due || t.repeat || (t.done && t.doneOn))
               .map((t) => {
                 if (t.repeat) {
-                  const e = endOf(t),
+                  const e = endOf(t) || (t.done ? t.doneOn : ""),
                     o = nextRound(t);
-                  return e ? { t, s: anchorOf(t) < e ? anchorOf(t) : e, e, dl: e } : { t, s: o, e: o, dl: o };
+                  return e
+                    ? { t, s: anchorOf(t) < e ? anchorOf(t) : e, e, dl: e }
+                    : { t, s: o, e: o, dl: o, past: [...new Set(logOf(t).map((d) => roundOf(t, d)))].filter((d) => d && d >= from && d <= end) };
                 }
                 const v = [t.start, t.plan, t.due].filter(Boolean).sort();
+                if (!v.length) v.push(t.doneOn);
                 return { t, s: t.start || v[0], e: v[v.length - 1], dl: t.due };
               })
               .sort((m, n) => (m.s < n.s ? -1 : 1));
-            const inw = dated.filter((o) => o.e >= from && o.s <= end),
-              out = dated.length - inw.length,
-              none = a.filter((t) => !t.start && !t.plan && !t.due && !t.repeat);
+            const inw = dated.filter((o) => (o.e >= from && o.s <= end) || o.past?.length),
+              out = dated.filter((o) => !o.t.done && !inw.includes(o)).length,
+              none = a.filter((t) => !t.done && !t.start && !t.plan && !t.due && !t.repeat),
+              left = a.some((t) => !t.done);
             return (
               `<div class="lane" style="--c:${col(p)}"><div><button class="pname" data-k="l${esc(id)}" ${id ? `data-proj="${esc(id)}"` : "disabled"}>${esc(p?.name || "Other")}</button>${id ? `<button class="plus" data-k="o${esc(id)}" data-proj="${esc(id)}" aria-label="${esc(p.name)}: rename or delete">Edit</button>` : ""}<button class="plus" data-k="a${esc(id)}" data-add="${esc(id)}">+ Task</button></div>` +
               inw
-                .map(({ t, s, e, dl }) => {
-                  const l = Math.max(0, x(s)),
-                    r = Math.min(100, x(e) + 100 / span);
-                  return `<button class="row" data-k="r${esc(t.id)}" data-edit="${esc(t.id)}" title="${esc(t.title)}"><span style="${l > 50 ? `right:${100 - r}%` : `left:${l}%;max-width:${100 - l}%`}">${esc(t.title)}${dl ? ` <span class="${dl < T ? "bad" : "soft"}" style="position:static">${dl < T ? "overdue " : "~"}${md(dl)}</span>` : ""}</span><u style="left:${l}%;width:${r - l}%"></u></button>`;
+                .map(({ t, s, e, dl, past = [] }) => {
+                  const here = e >= from && s <= end,
+                    bar = (a, b, c) => {
+                      const l = Math.max(0, x(a));
+                      return `<u class="${c}" style="left:${l}%;width:${Math.min(100, x(b) + 100 / span) - l}%"></u>`;
+                    },
+                    at = here ? s : past[past.length - 1],
+                    l = Math.max(0, x(at)),
+                    r = Math.min(100, x(here ? e : at) + 100 / span),
+                    late = !t.done && dl && dl < T,
+                    when = t.done ? "done" + (t.doneOn ? " " + md(t.doneOn) : "") : dl ? (late ? "overdue " : "~") + md(dl) : "";
+                  return `<button class="row ${t.done ? "off" : ""}" data-k="r${esc(t.id)}" data-edit="${esc(t.id)}" title="${esc(t.title)}"><span style="${l > 50 ? `right:${100 - r}%` : `left:${l}%;max-width:${100 - l}%`}">${esc(t.title)}${when ? ` <span class="${late ? "bad" : "soft"}" style="position:static">${when}</span>` : ""}</span>${past.map((d) => bar(d, d, "off")).join("")}${here ? bar(s, e, t.done ? "off" : "") : ""}</button>`;
                 })
                 .join("") +
               (none.length
                 ? `<div class="chips">${none.map((t) => `<button data-k="n${esc(t.id)}" data-edit="${esc(t.id)}">${esc(t.title)}</button>`).join("")}</div>`
                 : "") +
               (out ? `<p class="soft">${out} more outside these dates</p>` : "") +
-              (a.length ? "" : '<p class="soft">Nothing left to do</p>') +
+              (left ? "" : `<p class="soft">${a.length ? "All done" : "No tasks yet"}</p>`) +
               "</div>"
             );
           };
@@ -1258,21 +1290,11 @@
           $("tl").innerHTML =
             `<div class="grid">${g}</div><div class="ticks">${tk}</div>` +
             (body || `<p class="empty">${q ? "No matching tasks." : "Add a project and it gets its own lane here."}</p>`) +
-            '<p class="soft" style="padding-top:8px">The red line is today. Dashed boxes have no date yet.</p>';
-          const dn = K.filter((t) => t.done && !proj(t.projectId)?.archived && (!q || t.title.toLowerCase().includes(q))).sort((a, b) =>
-              (a.doneOn || "") < (b.doneOn || "") ? 1 : -1
-            ),
-            ar = P.filter((p) => p.archived);
-          $("past").innerHTML =
-            (dn.length
-              ? `<details data-o="done" ${open.done ? "open" : ""}><summary>Completed (${dn.length})</summary>${dn
-                  .slice(0, 100)
-                  .map((t) => item(t))
-                  .join("")}</details>`
-              : "") +
-            (ar.length
-              ? `<details data-o="arch" ${open.arch ? "open" : ""}><summary>Archived projects (${ar.length})</summary>${ar.map((p) => `<div class="item"><button class="body" data-proj="${esc(p.id)}">${esc(p.name)}</button><button class="act" data-back="${esc(p.id)}">Restore</button></div>`).join("")}</details>`
-              : "");
+            '<p class="soft" style="padding-top:8px">The red line is today. Grey means done. Dashed boxes have no date yet.</p>';
+          const ar = P.filter((p) => p.archived);
+          $("past").innerHTML = ar.length
+            ? `<details data-o="arch" ${open.arch ? "open" : ""}><summary>Archived projects (${ar.length})</summary>${ar.map((p) => `<div class="item"><button class="body" data-proj="${esc(p.id)}">${esc(p.name)}</button><button class="act" data-back="${esc(p.id)}">Restore</button></div>`).join("")}</details>`
+            : "";
         }
 
         /* actions */
@@ -1380,6 +1402,7 @@
           emptyDates();
           $("td-h").textContent = editing ? "Edit task" : "New task";
           $("t-del").hidden = !editing;
+          $("t-re").hidden = !(editing && t.done);
           $("t-err").hidden = true;
           if (!$("td").open) $("td").showModal();
         }
@@ -1403,6 +1426,11 @@
           const old = editing && get(editing);
           saveT({ done: false, doneOn: "", ...(old || {}), ...o, id: editing || newId() });
           $("td").close();
+        };
+        $("t-re").onclick = () => {
+          const t = get(editing);
+          $("td").close();
+          if (t?.done) check(t);
         };
         $("t-del").onclick = () => {
           const t = get(editing);
