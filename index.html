@@ -1028,13 +1028,25 @@
           const n = num(t.due) - num(T);
           return n < 0 ? `<span class="bad">${-n}일 지남</span>` : n === 0 ? '<span class="bad">오늘 마감</span>' : `${md(t.due)} 마감 (D-${n})`;
         };
+        /* a repeating task with a goal count, or with a start and a deadline, runs over that whole period:
+           ticking it ends today's share only, and the count and the dates stay */
+        const period = (t) => t.repeat && (t.total || (t.start && t.due && t.start < t.due));
         function dayOf(d) {
-          const r = { late: [], todo: [], run: [], done: [], next: [] };
+          const r = { late: [], todo: [], run: [], done: [], next: [], rest: [] };
           for (const t of K) {
             const p = proj(t.projectId);
             if (p?.archived) continue;
             if (t.done) {
               if (t.doneOn === d) r.done.push(t);
+              continue;
+            }
+            if (period(t)) {
+              const b = t.plan || t.start || T;
+              if (t.last === d) r.rest.push(t);
+              else if (d === T) {
+                if (t.due && t.due < T) r.late.push(t);
+                else if (b <= T) r.todo.push(t);
+              } else if (d > T && d >= b && (!t.due || d <= t.due) && ((num(d) - num(b)) % t.repeat === 0 || d === t.due)) r.next.push(t);
               continue;
             }
             if (d === T && t.due && t.due < T) r.late.push(t);
@@ -1065,12 +1077,14 @@
               left = t.total - c;
             let pace = "";
             if (t.due && left > 0 && t.due >= T) {
-              const s = t.start && t.start > T ? t.start : T;
-              pace = `, 하루 ${Math.ceil(left / (num(t.due) - num(s) + 1))}개면 마감에 맞아요`;
+              const from = t.last === T ? add(T, 1) : T,
+                s = t.start && t.start > from ? t.start : from,
+                days = Math.ceil((num(t.due) - num(s) + 1) / (t.repeat || 1));
+              if (days > 0) pace = `, ${t.repeat === 7 ? "한 번에" : "하루"} ${Math.ceil(left / days)}개면 마감에 맞아요`;
             }
             m = `<span class="meter"><u style="width:${Math.min(100, (c / t.total) * 100)}%"></u></span><span>${c} / ${t.total}${pace}</span>`;
           }
-          return `<div class="item ${t.done ? "isdone" : ""}" style="--c:${col(p)}">${future ? "" : `<label class="tick"><input type="checkbox" data-k="c${esc(t.id)}" data-check="${esc(t.id)}" ${t.done ? "checked" : ""} aria-label="${esc(t.title)} 완료"></label>`}<button class="body" data-k="e${esc(t.id)}" data-edit="${esc(t.id)}"><b>${esc(t.title)}</b><span>${info.join(" · ")}</span>${m}</button>${t.total && !t.done && !future ? `<button class="act" data-k="p${esc(t.id)}" data-inc="${esc(t.id)}">+1</button>` : ""}${act}</div>`;
+          return `<div class="item ${t.done ? "isdone" : ""}" style="--c:${col(p)}">${future ? "" : `<label class="tick"><input type="checkbox" data-k="c${esc(t.id)}" data-check="${esc(t.id)}" ${t.done ? "checked" : ""} aria-label="${esc(t.title)} 완료"></label>`}<button class="body" data-k="e${esc(t.id)}" data-edit="${esc(t.id)}"><b>${esc(t.title)}</b><span>${info.join(" · ")}</span>${m}</button>${t.total && !t.done && future !== 1 ? `<button class="act" data-k="p${esc(t.id)}" data-inc="${esc(t.id)}">+1</button>` : ""}${act}</div>`;
         }
 
         function render() {
@@ -1117,10 +1131,11 @@
           const r = dayOf(sel),
             sec = (h, a, f) => (a.length ? `<h3>${h}</h3>` + a.map(f).join("") : "");
           const move = (t) => `<button class="act" data-k="m${esc(t.id)}" data-move="${esc(t.id)}">내일로</button>`;
-          const none = live().filter((t) => !t.plan && !t.due && !t.start);
+          const none = live().filter((t) => !t.plan && !t.due && !t.start && !period(t));
           const a =
             sec("마감이 지났어요", r.late, (t) => item(t)) +
             sec("할 일", r.todo, (t) => item(t, sel === T && t.due !== T && !t.repeat ? move(t) : "")) +
+            sec("오늘 몫 끝", r.rest, (t) => item(t, "", 2)) +
             sec("반복 예정", r.next, (t) => item(t, "", 1));
           $("day").innerHTML =
             `<h2>${sel === T ? "오늘 할 일" : md(sel) + " 할 일"}</h2>` +
@@ -1216,6 +1231,19 @@
           };
         function check(t) {
           if (t.done) return change(t, { done: false, doneOn: "" }, "다시 할 일로 돌려놨어요");
+          if (period(t)) {
+            const b = t.plan || t.start || T;
+            let n = t.repeat;
+            while (num(b) + n <= num(T)) n += t.repeat;
+            const next = add(b, n),
+              c = t.count || 0;
+            if (t.total ? c >= t.total : next > t.due) return change(t, { done: true, doneOn: T }, "모두 끝냈어요");
+            return change(
+              t,
+              { plan: t.due && next > t.due ? t.due : next, last: T },
+              t.total ? `오늘 몫을 끝냈어요. 지금까지 ${c} / ${t.total}` : "오늘 몫을 끝냈어요"
+            );
+          }
           if (t.repeat) {
             const o = {};
             const b = t.plan || t.due || T;
@@ -1223,7 +1251,6 @@
             while (num(b) + n <= num(T)) n += t.repeat;
             for (const k of ["plan", "due", "start"]) if (t[k]) o[k] = add(t[k], n);
             if (!t.plan && !t.due) o.plan = add(b, n);
-            if (t.total) o.count = 0;
             return change(t, o, `완료했어요. 다음은 ${md(add(b, n))}이에요`);
           }
           change(t, { done: true, doneOn: T }, "완료했어요");
@@ -1622,6 +1649,7 @@
                 note: text(t.note),
                 done: !!t.done,
                 doneOn: day(t.doneOn),
+                last: day(t.last),
               };
           return n;
         };
