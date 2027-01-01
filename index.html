@@ -1159,7 +1159,7 @@
           const td = dayOf(T);
           if (state === "ok")
             $("sum").textContent =
-              `${td.todo.length} to do today` +
+              `${td.todo.length} left to do today` +
               (td.late.length ? `, ${td.late.length} overdue` : "") +
               (td.done.length + td.rest.length ? `, ${td.done.length + td.rest.length} done` : "");
           const w = add(T, Math.floor((num(sel) - num(T)) / 7) * 7);
@@ -1271,7 +1271,7 @@
                     l = Math.max(0, x(at)),
                     r = Math.min(100, x(here ? e : at) + 100 / span),
                     late = !t.done && dl && dl < T,
-                    when = t.done ? "done" + (t.doneOn ? " " + md(t.doneOn) : "") : dl ? (late ? "overdue " : "~") + md(dl) : "";
+                    when = t.done ? "(Done" + (t.doneOn ? " " + md(t.doneOn) : "") + ")" : dl ? (late ? "overdue " : "~") + md(dl) : "";
                   return `<button class="row ${t.done ? "off" : ""}" data-k="r${esc(t.id)}" data-edit="${esc(t.id)}" title="${esc(t.title)}"><span style="${l > 50 ? `right:${100 - r}%` : `left:${l}%;max-width:${100 - l}%`}">${esc(t.title)}${when ? ` <span class="${late ? "bad" : "soft"}" style="position:static">${when}</span>` : ""}</span>${past.map((d) => bar(d, d, "off")).join("")}${here ? bar(s, e, t.done ? "off" : "") : ""}</button>`;
                 })
                 .join("") +
