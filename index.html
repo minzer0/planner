@@ -1,0 +1,1592 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>프로젝트 플래너</title>
+    <meta name="robots" content="noindex,nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="프로젝트별 마감일과 오늘 할 일을 한눈에 보는 플래너" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffd83a'/%3E%3Cpath d='M7 10h12M11 16h14M7 22h9' stroke='%2317160f' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #15140f);
+        --ink: light-dark(#17160f, #f4f0df);
+        --soft: light-dark(#66634f, #b0ab94);
+        --rule: light-dark(#dedbcd, #3a3728);
+        --band: light-dark(#ffd83a, #3b3205);
+        --panel: light-dark(#fff, #221f14);
+        --wk: light-dark(#f6f4ea, #1d1b13);
+        --bad: light-dark(#c32217, #ff8a7a);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 "IBM Plex Sans KR",
+          "Apple SD Gothic Neo",
+          "Malgun Gothic",
+          sans-serif;
+        overflow-x: clip;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.25;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        background: var(--panel);
+        cursor: pointer;
+      }
+      button.main {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+        font-weight: 700;
+      }
+      input:not([type="checkbox"]),
+      select,
+      textarea {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        background: var(--panel);
+      }
+      :focus-visible {
+        outline: 3px solid light-dark(#1559c7, #8fbaff);
+        outline-offset: 2px;
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: auto;
+        padding-inline: max(16px, 3vw);
+      }
+      .soft {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      .bad {
+        color: var(--bad);
+        font-weight: 700;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="locked">
+    <style>
+      .locked > header,
+      .locked > main,
+      .locked > footer {
+        display: none;
+      }
+      #gate {
+        background: var(--band);
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px 16px;
+      }
+      body:not(.locked) #gate {
+        display: none;
+      }
+      #gate form {
+        display: grid;
+        gap: 14px;
+        width: min(440px, 100%);
+      }
+      #gate h1 {
+        margin-bottom: 4px;
+      }
+      #gate label {
+        font-weight: 500;
+        font-size: 15px;
+      }
+      #gate small {
+        display: block;
+        font-weight: 400;
+        font-size: 14px;
+      }
+      .mask {
+        -webkit-text-security: disc;
+      }
+      .show {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .show input {
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        accent-color: var(--ink);
+      }
+      #set form label.show {
+        grid-column: 1/-1;
+        display: flex;
+      }
+    </style>
+    <div id="gate">
+      <form id="unlock" hidden>
+        <h1>플래너</h1>
+        <label>비밀번호<input id="u-pw" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label class="show"><input id="u-show" type="checkbox" />비밀번호 보기</label>
+        <p id="u-err" class="bad" role="alert" hidden></p>
+        <button class="main">열기</button>
+      </form>
+      <form id="setup" hidden>
+        <h1>처음 설정</h1>
+        <p>한 번만 하면 돼요. 다음부터는 어느 기기에서든 비밀번호만 넣으면 열려요.</p>
+        <label
+          >사용할 비밀번호<small>12자 이상. 잊어버리면 되찾을 방법이 없어요.</small
+          ><input id="s-pw" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false"
+        /></label>
+        <label>비밀번호 한 번 더<input id="s-pw2" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label class="show"><input id="s-show" type="checkbox" />비밀번호 보기</label>
+        <label
+          >GitHub 저장 키<small>github_pat_ 으로 시작하는 키</small
+          ><input id="s-key" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false"
+        /></label>
+        <label
+          >할 일 백업 파일<small>있으면 고르세요. 없으면 빈 플래너로 시작해요.</small><input id="s-file" type="file" accept=".json,application/json"
+        /></label>
+        <p id="s-err" class="bad" role="alert" hidden></p>
+        <button class="main">설정 끝내기</button>
+      </form>
+      <p id="g-msg" role="status">여는 중이에요</p>
+    </div>
+    <style>
+      header {
+        background: var(--band);
+        padding-block: clamp(20px, 3vw, 36px);
+      }
+      h1 {
+        font-size: clamp(32px, 6vw, 50px);
+        line-height: 1.05;
+        font-weight: 700;
+      }
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: end;
+        gap: 8px 24px;
+      }
+      #quick {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 190px 160px auto;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      #quick input,
+      #quick select {
+        border-color: transparent;
+      }
+      #week {
+        display: grid;
+        grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px;
+        gap: 4px;
+        margin-top: 14px;
+      }
+      #week button {
+        padding: 6px 0;
+        border: 0;
+        background: transparent;
+        line-height: 1.25;
+        border-radius: 10px;
+      }
+      #week button b {
+        display: block;
+        font-size: 20px;
+      }
+      #week small {
+        display: block;
+        font-size: 13px;
+        min-height: 17px;
+      }
+      #week .now b {
+        text-decoration: underline;
+        text-decoration-thickness: 3px;
+        text-underline-offset: 4px;
+      }
+      #week [aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      @media (max-width: 640px) {
+        #quick {
+          grid-template-columns: 1fr 1fr;
+        }
+        #q-title,
+        #quick button {
+          grid-column: 1/-1;
+        }
+        #week {
+          grid-template-columns: 28px repeat(7, minmax(0, 1fr)) 28px;
+          gap: 1px;
+        }
+      }
+    </style>
+    <header>
+      <div class="wrap">
+        <div class="head">
+          <h1 id="date"></h1>
+          <p id="sum" role="status"></p>
+        </div>
+        <form id="quick">
+          <input id="q-title" aria-label="새 할 일" placeholder="할 일을 적고 Enter" autocomplete="off" /><select
+            id="q-proj"
+            aria-label="프로젝트"
+          ></select
+          ><input id="q-plan" type="date" aria-label="할 날" /><button class="main">추가</button>
+        </form>
+        <nav id="week" aria-label="날짜 고르기"></nav>
+      </div>
+    </header>
+
+    <style>
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 36px;
+        padding-block: 28px 60px;
+      }
+      @media (min-width: 1000px) {
+        main {
+          grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+          gap: 44px;
+        }
+      }
+      #day h3 {
+        font-size: 15px;
+        margin: 20px 0 2px;
+      }
+      .item {
+        display: flex;
+        gap: 4px;
+        align-items: start;
+        border-bottom: 1px solid var(--rule);
+        padding: 6px 0;
+      }
+      .tick {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        margin-left: -11px;
+      }
+      .tick input {
+        appearance: none;
+        width: 22px;
+        height: 22px;
+        margin: 0;
+        border: 2.5px solid var(--c);
+        border-radius: 6px;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .tick input:checked {
+        background: var(--c);
+      }
+      .tick input:checked::after {
+        content: "";
+        width: 6px;
+        height: 11px;
+        border: solid #fff;
+        border-width: 0 2.5px 2.5px 0;
+        transform: rotate(45deg) translate(-1px, -1px);
+      }
+      .body {
+        flex: 1;
+        border: 0;
+        background: none;
+        text-align: start;
+        padding: 8px 0;
+        border-radius: 4px;
+        line-height: 1.4;
+      }
+      .body b {
+        display: block;
+        font-weight: 500;
+      }
+      .body span {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .body i {
+        font-style: normal;
+        color: light-dark(var(--c), color-mix(in srgb, var(--c) 50%, #fff));
+        font-weight: 700;
+      }
+      .isdone b {
+        text-decoration: line-through;
+        color: var(--soft);
+      }
+      .act {
+        flex: none;
+        font-size: 14px;
+        padding: 0 10px;
+      }
+      .meter {
+        display: block;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--rule);
+        margin: 6px 0 2px;
+      }
+      .meter u {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--c);
+      }
+      summary {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 15px;
+      }
+      summary::before {
+        content: "▸";
+        margin-right: 8px;
+      }
+      details[open] > summary::before {
+        content: "▾";
+      }
+      .empty {
+        padding: 22px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+    </style>
+    <main class="wrap">
+      <section id="day" aria-label="선택한 날 할 일"></section>
+
+      <style>
+        .bar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          align-items: center;
+          margin-bottom: 10px;
+        }
+        .bar h2 {
+          flex: 1 0 auto;
+        }
+        .bar button {
+          padding: 0 12px;
+        }
+        .bar [aria-pressed="true"] {
+          background: var(--ink);
+          color: var(--bg);
+        }
+        #find {
+          flex: 1 1 150px;
+        }
+        #tl {
+          position: relative;
+          isolation: isolate;
+        }
+        .grid {
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          pointer-events: none;
+        }
+        .grid i {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          background: var(--wk);
+        }
+        .grid .t {
+          width: 2px;
+          opacity: 0.6;
+          background: var(--bad);
+        }
+        .ticks {
+          position: relative;
+          height: 30px;
+          border-bottom: 2px solid var(--ink);
+          font-size: 13px;
+        }
+        .ticks span {
+          position: absolute;
+          top: 5px;
+          white-space: nowrap;
+          padding-left: 3px;
+        }
+        .lane {
+          border-bottom: 1px solid var(--rule);
+          padding: 8px 0 10px;
+        }
+        .lane > div:first-child {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .pname {
+          border: 0;
+          background: none;
+          padding: 0;
+          font-weight: 700;
+          text-align: start;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex: 1;
+          background: var(--bg);
+          border-radius: 0;
+        }
+        .pname::before {
+          content: "";
+          flex: none;
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          background: var(--c);
+        }
+        .plus {
+          border: 0;
+          background: none;
+          font-size: 14px;
+          padding: 0 8px;
+        }
+        .row {
+          position: relative;
+          display: block;
+          width: 100%;
+          height: 46px;
+          min-height: 0;
+          border: 0;
+          background: none;
+          padding: 0;
+          border-radius: 4px;
+        }
+        .row span {
+          position: absolute;
+          top: 3px;
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-size: 14px;
+          line-height: 20px;
+        }
+        .row u {
+          position: absolute;
+          top: 26px;
+          height: 13px;
+          min-width: 13px;
+          border-radius: 7px;
+          background: var(--c);
+        }
+        .chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          padding-top: 4px;
+        }
+        .chips button {
+          font-size: 14px;
+          padding: 6px 12px;
+          border: 1.5px dashed var(--c);
+          text-align: start;
+          line-height: 1.35;
+        }
+      </style>
+      <section aria-label="프로젝트 타임라인">
+        <div class="bar">
+          <h2>프로젝트 타임라인</h2>
+          <button id="new-proj">프로젝트 추가</button>
+        </div>
+        <div class="bar">
+          <input id="find" type="search" placeholder="할 일 찾기" aria-label="할 일 찾기" /><span id="zoom" role="group" aria-label="기간"></span
+          ><button data-go="-1" aria-label="이전 기간">←</button><button data-go="0">오늘</button
+          ><button data-go="1" aria-label="다음 기간">→</button>
+        </div>
+        <div id="tl"></div>
+        <div id="past"></div>
+      </section>
+    </main>
+    <style>
+      footer {
+        border-top: 1px solid var(--rule);
+        padding-block: 20px 90px;
+      }
+      footer .bar {
+        margin: 0;
+      }
+      footer p {
+        flex: 1 1 300px;
+      }
+    </style>
+    <footer>
+      <div class="wrap bar">
+        <p class="soft"><span id="sync" role="status"></span><br />할 일은 비밀번호로 암호화해서 저장돼요.</p>
+        <button id="lock">잠그기</button><button id="opt">비밀번호·저장 키</button> <button id="save">백업 저장</button
+        ><button id="load">백업 불러오기</button><input id="file" type="file" accept=".json,application/json" hidden />
+      </div>
+    </footer>
+
+    <style>
+      dialog {
+        width: min(520px, calc(100vw - 24px));
+        max-height: calc(100dvh - 24px);
+        overflow: auto;
+        border: 0;
+        border-radius: 14px;
+        padding: 22px;
+        background: var(--panel);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: #0009;
+      }
+      dialog form {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      dialog form > * {
+        grid-column: 1/-1;
+      }
+      dialog label {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      dialog .half {
+        grid-column: span 1;
+      }
+      dialog label small {
+        display: block;
+        font-weight: 400;
+        color: var(--soft);
+        font-size: 13px;
+      }
+      .foot {
+        display: flex;
+        gap: 8px;
+      }
+      .foot :first-child {
+        margin-right: auto;
+      }
+      #cols {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+      #cols label {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+      }
+      #cols input {
+        appearance: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--c);
+        margin: 0;
+        cursor: pointer;
+      }
+      #cols input:checked {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        translate: -50% 0;
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 10px;
+        padding: 6px 8px 6px 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: calc(100vw - 32px);
+        width: max-content;
+        min-height: 52px;
+      }
+      #toast button {
+        background: none;
+        border: 0;
+        font-weight: 700;
+        text-decoration: underline;
+        flex: none;
+      }
+    </style>
+    <dialog id="td" aria-labelledby="td-h">
+      <form id="tf">
+        <h2 id="td-h">할 일</h2>
+        <label>할 일<input id="t-title" required autocomplete="off" /></label>
+        <label>프로젝트<select id="t-projectId"></select></label>
+        <label class="half">할 날<small>실제로 손댈 날</small><input id="t-plan" type="date" /></label>
+        <label class="half">마감일<small>끝나야 하는 날</small><input id="t-due" type="date" /></label>
+        <label class="half">시작일<small>여러 날 걸리는 일만</small><input id="t-start" type="date" /></label>
+        <label class="half"
+          >반복<small>완료하면 다음 날짜로</small
+          ><select id="t-repeat">
+            <option value="">없음</option>
+            <option value="1">매일</option>
+            <option value="7">매주</option>
+          </select></label
+        >
+        <label class="half">목표 개수<small>예: 논문 50편</small><input id="t-total" type="number" min="0" inputmode="numeric" /></label>
+        <label class="half">지금까지<small>끝낸 개수</small><input id="t-count" type="number" min="0" inputmode="numeric" /></label>
+        <label>메모<textarea id="t-note" rows="3"></textarea></label>
+        <p id="t-err" class="bad" role="alert" hidden></p>
+        <div class="foot">
+          <button type="button" id="t-del">삭제</button><button type="button" data-close>취소</button><button class="main">저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="pd" aria-labelledby="pd-h">
+      <form id="pf">
+        <h2 id="pd-h">프로젝트</h2>
+        <label>이름<input id="p-name" required autocomplete="off" /></label>
+        <fieldset id="cols" aria-label="색"></fieldset>
+        <p id="p-warn" class="bad" role="alert" hidden></p>
+        <div class="foot" id="p-more">
+          <button type="button" id="p-del" class="bad">삭제</button><button type="button" id="p-arch">끝난 프로젝트로 보내기</button>
+        </div>
+        <div class="foot"><span></span><button type="button" data-close>취소</button><button class="main">저장</button></div>
+      </form>
+    </dialog>
+    <dialog id="set" aria-labelledby="set-h">
+      <form id="sf">
+        <h2 id="set-h">비밀번호·저장 키</h2>
+        <p class="soft">바꿀 칸만 채우세요.</p>
+        <label>새 비밀번호<input id="n-pw" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label>새 비밀번호 한 번 더<input id="n-pw2" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label class="show"><input id="n-show" type="checkbox" />비밀번호 보기</label>
+        <label>새 GitHub 저장 키<input id="n-key" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <p id="n-err" class="bad" role="alert" hidden></p>
+        <div class="foot"><span></span><button type="button" data-close>취소</button><button class="main">저장</button></div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden><span></span><button>되돌리기</button></div>
+
+    <script>
+      {
+        /* Tasks are kept as one encrypted file (vault.json, branch "data").
+           The key comes from the password typed on the page (PBKDF2, AES-GCM).
+           The password is never written in this code, in the file, or in the browser. */
+        const API = "https://api.github.com/repos/minzer0/planner",
+          RAW = "https://raw.githubusercontent.com/minzer0/planner/data/vault.json",
+          PEND = "planner-pending",
+          ROUNDS = 1500000,
+          subs = { projects: [], tasks: [] };
+        const copy = (o) => JSON.parse(JSON.stringify(o)),
+          blank = () => ({ projects: {}, tasks: {} });
+        let data = blank(), // what the page shows
+          base = blank(), // what the saved file held when last read
+          token = "",
+          key = null,
+          salt = "",
+          rounds = ROUNDS,
+          sha = null;
+        const load = () => data;
+        const b64 = (u) => {
+          let t = "";
+          for (const c of new Uint8Array(u)) t += String.fromCharCode(c);
+          return btoa(t);
+        };
+        const un64 = (t) => Uint8Array.from(atob(t.replace(/\s/g, "")), (c) => c.charCodeAt(0));
+        const derive = async (pw, saltText, n) => {
+          const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+          return crypto.subtle.deriveKey(
+            { name: "PBKDF2", hash: "SHA-256", salt: un64(saltText), iterations: n },
+            k,
+            { name: "AES-GCM", length: 256 },
+            false,
+            ["encrypt", "decrypt"]
+          );
+        };
+        const seal = async (o) => {
+          const iv = crypto.getRandomValues(new Uint8Array(12)),
+            v = { v: 1, salt, rounds };
+          v.iv = b64(iv);
+          v.data = b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(o))));
+          return JSON.stringify(v);
+        };
+        const unseal = async (v, k) =>
+          JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: un64(v.iv) }, k, un64(v.data))));
+
+        const gh = async (path, opt = {}) => {
+          const h = { Accept: "application/vnd.github+json" };
+          if (token) h.Authorization = "Bearer " + token;
+          const a = await fetch(API + path, { cache: "no-store", ...opt, headers: h });
+          if (!a.ok) throw Object.assign(new Error("github " + a.status), { status: a.status });
+          return a.json();
+        };
+        const readVault = async () => {
+          try {
+            const d = await gh("/contents/vault.json?ref=data");
+            return { v: JSON.parse(atob(d.content.replace(/\s/g, ""))), sha: d.sha };
+          } catch (e) {
+            if (e.status === 404) return null;
+            if (token || (e.status !== 403 && e.status !== 429)) throw e;
+            const a = await fetch(RAW, { cache: "no-store" }); // the anonymous limit was reached
+            if (!a.ok) throw e;
+            return { v: await a.json(), sha: null };
+          }
+        };
+        const writeVault = async () => {
+          const was = copy(data),
+            text = await seal({ token, ...was }),
+            body = { message: "Update planner", branch: "data", content: btoa(text) };
+          if (sha) body.sha = sha;
+          const d = await gh("/contents/vault.json", { method: "PUT", body: JSON.stringify(body) });
+          sha = d.content.sha;
+          base = was;
+        };
+        /* keep this device's changes and take everything else from the saved file */
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const merge = (b, mine, theirs) => {
+          const o = blank();
+          for (const c in o)
+            for (const i of new Set([...Object.keys(mine[c]), ...Object.keys(theirs[c])])) {
+              const v = same(mine[c][i], b[c][i]) ? theirs[c][i] : mine[c][i];
+              if (v) o[c][i] = v;
+            }
+          return o;
+        };
+        const pull = async () => {
+          const r = await readVault();
+          if (!r || r.sha === sha) return;
+          let o;
+          try {
+            o = await unseal(r.v, key);
+          } catch {
+            throw Object.assign(new Error("password changed"), { status: "pw" });
+          }
+          const theirs = { projects: o.projects, tasks: o.tasks },
+            next = merge(base, data, theirs);
+          sha = r.sha;
+          base = theirs;
+          if (!same(next, data)) {
+            data = next;
+            emit();
+          }
+        };
+        const emit = () => {
+          for (const c in subs) subs[c].forEach((f) => f(Object.entries(data[c]).map(([id, v]) => ({ ...v, id }))));
+        };
+        const dirty = () => !same(base, data);
+        const status = (m, bad) => {
+          $("sync").textContent = m;
+          $("sync").className = bad ? "bad" : "";
+        };
+        let busy = null,
+          wait;
+        const why = (e) =>
+          e.status === 401
+            ? "저장 키가 만료됐어요. '비밀번호·저장 키'에서 새 키를 넣어주세요."
+            : e.status === 403
+              ? "저장 키에 권한이 없어요. Contents 권한을 확인해주세요."
+              : e.status === "pw"
+                ? "다른 기기에서 비밀번호가 바뀌었어요. 새로고침하고 새 비밀번호로 열어주세요."
+                : "인터넷 연결을 확인해주세요. 연결되면 다시 저장할게요.";
+        const sync = () =>
+          (busy ||= (async () => {
+            try {
+              await pull();
+              for (let n = 0; dirty() && n < 4; n++) {
+                status("저장 중이에요");
+                try {
+                  await writeVault();
+                } catch (e) {
+                  if (e.status !== 409 && e.status !== 422) throw e;
+                  await new Promise((ok) => setTimeout(ok, 1000));
+                  await pull();
+                }
+              }
+              if (!dirty()) {
+                localStorage.removeItem(PEND);
+                status("모두 저장됐어요");
+              }
+            } catch (e) {
+              status("아직 저장되지 않았어요. " + why(e), true);
+              if (e.status === 401 || e.status === 403 || e.status === "pw") toast(why(e));
+            } finally {
+              busy = null;
+            }
+          })());
+        const edit = (f) => {
+          data = copy(data);
+          f(data);
+          emit();
+          status("저장 중이에요");
+          const b = base,
+            d = data;
+          seal({ base: b, data: d })
+            .then((t) => d === data && dirty() && localStorage.setItem(PEND, t))
+            .catch(() => {});
+          clearTimeout(wait);
+          wait = setTimeout(async () => {
+            await busy;
+            sync();
+          }, 1200);
+        };
+        const mint = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        const store = {
+          doc: (p) => {
+            const [c, i] = p.split("/");
+            return {
+              set: async (v) =>
+                edit((d) => {
+                  d[c][i] = v;
+                }),
+              delete: async () =>
+                edit((d) => {
+                  delete d[c][i];
+                }),
+            };
+          },
+          watch: (c, f) => subs[c].push(f),
+        };
+        const $ = (i) => document.getElementById(i),
+          esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+        const COL = ["#2468d8", "#d2362c", "#8244bd", "#0a8378", "#bf5a00", "#c8347f", "#6d6a5a"],
+          WD = "일월화수목금토";
+        const num = (s) => Date.parse(s + "T00:00:00Z") / 864e5,
+          str = (n) => new Date(n * 864e5).toISOString().slice(0, 10),
+          add = (s, n) => str(num(s) + n),
+          dow = (s) => new Date(num(s) * 864e5).getUTCDay();
+        const now = () => {
+          const d = new Date();
+          return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        };
+        const md = (s) => +s.slice(5, 7) + "/" + +s.slice(8),
+          mon = (s) => add(s, -(dow(s) + 6) % 7);
+        let T = now(),
+          sel = T,
+          span = 35,
+          from = mon(T),
+          db = null,
+          P = [],
+          K = [],
+          editing = null,
+          pedit = null,
+          undo = null,
+          timer,
+          open = {},
+          state = "load";
+        const proj = (id) => P.find((p) => p.id === id),
+          col = (p) => (COL.includes(p?.color) ? p.color : COL[6]);
+        const live = () => K.filter((t) => !t.done && !proj(t.projectId)?.archived);
+
+        /* saving: one write at a time per document */
+        const queue = {};
+        const put = (path, data) => {
+          if (!db) {
+            toast("아직 저장소에 연결되지 않았어요. 잠시 뒤 다시 해주세요.");
+            return Promise.resolve(false);
+          }
+          const run = () =>
+            (data ? db.doc(path).set(data) : db.doc(path).delete()).then(
+              () => true,
+              () => {
+                toast("저장하지 못했어요. 다시 시도해주세요.");
+                return false;
+              }
+            );
+          return (queue[path] = (queue[path] || Promise.resolve()).then(run));
+        };
+        const bare = ({ id, ...d }) => d;
+        const saveT = (t) => put("tasks/" + t.id, bare(t));
+        const newId = mint;
+        function toast(msg, back) {
+          clearTimeout(timer);
+          undo = back || null;
+          const e = $("toast");
+          e.firstElementChild.textContent = msg;
+          e.lastElementChild.hidden = !back;
+          e.hidden = false;
+          timer = setTimeout(() => (e.hidden = true), 7000);
+        }
+        $("toast").lastElementChild.onclick = () => {
+          undo?.();
+          $("toast").hidden = true;
+        };
+
+        /* what belongs to a day */
+        const dueTxt = (t) => {
+          if (!t.due) return "";
+          const n = num(t.due) - num(T);
+          return n < 0 ? `<span class="bad">${-n}일 지남</span>` : n === 0 ? '<span class="bad">오늘 마감</span>' : `${md(t.due)} 마감 (D-${n})`;
+        };
+        function dayOf(d) {
+          const r = { late: [], todo: [], run: [], done: [], next: [] };
+          for (const t of K) {
+            const p = proj(t.projectId);
+            if (p?.archived) continue;
+            if (t.done) {
+              if (t.doneOn === d) r.done.push(t);
+              continue;
+            }
+            if (d === T && t.due && t.due < T) r.late.push(t);
+            else if (t.plan === d || t.due === d || (d === T && t.plan && t.plan < T)) r.todo.push(t);
+            else if (t.start && t.start <= d && (!t.due || t.due >= d)) r.run.push(t);
+            else {
+              const b = t.plan || t.due;
+              if (t.repeat && b && b < d && d > T && (num(d) - num(b)) % t.repeat === 0) r.next.push(t);
+            }
+          }
+          const by = (a, b) => ((a.due || "9") < (b.due || "9") ? -1 : 1);
+          r.late.sort(by);
+          r.todo.sort(by);
+          r.run.sort(by);
+          return r;
+        }
+        function item(t, act = "", future) {
+          const p = proj(t.projectId),
+            info = [`<i>${esc(p?.name || "기타")}</i>`];
+          if (!t.done) {
+            if (dueTxt(t)) info.push(dueTxt(t));
+            if (t.plan && t.plan < T) info.push(md(t.plan) + "에서 넘어옴");
+            if (t.repeat) info.push(t.repeat === 7 ? "매주" : "매일");
+          }
+          let m = "";
+          if (t.total && !t.done) {
+            const c = t.count || 0,
+              left = t.total - c;
+            let pace = "";
+            if (t.due && left > 0 && t.due >= T) {
+              const s = t.start && t.start > T ? t.start : T;
+              pace = `, 하루 ${Math.ceil(left / (num(t.due) - num(s) + 1))}개면 마감에 맞아요`;
+            }
+            m = `<span class="meter"><u style="width:${Math.min(100, (c / t.total) * 100)}%"></u></span><span>${c} / ${t.total}${pace}</span>`;
+          }
+          return `<div class="item ${t.done ? "isdone" : ""}" style="--c:${col(p)}">${future ? "" : `<label class="tick"><input type="checkbox" data-k="c${esc(t.id)}" data-check="${esc(t.id)}" ${t.done ? "checked" : ""} aria-label="${esc(t.title)} 완료"></label>`}<button class="body" data-k="e${esc(t.id)}" data-edit="${esc(t.id)}"><b>${esc(t.title)}</b><span>${info.join(" · ")}</span>${m}</button>${t.total && !t.done && !future ? `<button class="act" data-k="p${esc(t.id)}" data-inc="${esc(t.id)}">+1</button>` : ""}${act}</div>`;
+        }
+
+        function render() {
+          const key = document.activeElement?.dataset?.k;
+          $("date").textContent = `${+sel.slice(5, 7)}월 ${+sel.slice(8)}일 ${WD[dow(sel)]}요일`;
+          const td = dayOf(T);
+          if (state === "ok")
+            $("sum").textContent =
+              `오늘 할 일 ${td.todo.length}개` +
+              (td.late.length ? `, 마감 지난 일 ${td.late.length}개` : "") +
+              (td.done.length ? `, 완료 ${td.done.length}개` : "");
+          const w = add(T, Math.floor((num(sel) - num(T)) / 7) * 7);
+          $("week").innerHTML =
+            `<button data-k="w-" data-day="${add(sel, -7)}" aria-label="이전 7일">‹</button>` +
+            [0, 1, 2, 3, 4, 5, 6]
+              .map((i) => {
+                const d = add(w, i),
+                  r = dayOf(d),
+                  n = r.late.length + r.todo.length + r.next.length;
+                return `<button data-k="d${i}" data-day="${d}" aria-pressed="${d === sel}" class="${d === T ? "now" : ""}"><small>${WD[dow(d)]}</small><b>${+d.slice(8)}</b><small>${n ? n + "개" : ""}</small></button>`;
+              })
+              .join("") +
+            `<button data-k="w+" data-day="${add(sel, 7)}" aria-label="다음 7일">›</button>`;
+          if (state === "ok") {
+            drawDay();
+            drawTl();
+          }
+          for (const id of ["q-proj", "t-projectId"]) {
+            const s = $(id),
+              v = s.value;
+            s.innerHTML =
+              P.filter((p) => !p.archived)
+                .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
+                .join("") + '<option value="">기타</option>';
+            if ([...s.options].some((o) => o.value === v)) s.value = v;
+            if (id === "q-proj" && !s.dataset.set && P.length) {
+              s.selectedIndex = 0;
+              s.dataset.set = 1;
+            }
+          }
+          if (key) document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+        }
+        function drawDay() {
+          const r = dayOf(sel),
+            sec = (h, a, f) => (a.length ? `<h3>${h}</h3>` + a.map(f).join("") : "");
+          const move = (t) => `<button class="act" data-k="m${esc(t.id)}" data-move="${esc(t.id)}">내일로</button>`;
+          const none = live().filter((t) => !t.plan && !t.due && !t.start);
+          const a =
+            sec("마감이 지났어요", r.late, (t) => item(t)) +
+            sec("할 일", r.todo, (t) => item(t, sel === T && t.due !== T && !t.repeat ? move(t) : "")) +
+            sec("반복 예정", r.next, (t) => item(t, "", 1));
+          $("day").innerHTML =
+            `<h2>${sel === T ? "오늘 할 일" : md(sel) + " 할 일"}</h2>` +
+            (a ||
+              `<p class="empty">${K.length ? "이 날은 비어 있어요. 아래에서 골라 넣거나 위에 새로 적어보세요." : "아직 아무것도 없어요. 위 칸에 첫 할 일을 적거나, 맨 아래에서 백업 파일을 불러오세요."}</p>`) +
+            sec("진행 중인 기간", r.run, (t) => item(t)) +
+            sec("완료", r.done, (t) => item(t)) +
+            (none.length
+              ? `<details data-o="none" ${open.none === false ? "" : "open"}><summary>날짜를 안 정한 일 ${none.length}개</summary>${none.map((t) => item(t, `<button class="act" data-k="h${esc(t.id)}" data-here="${esc(t.id)}">${sel === T ? "오늘 하기" : "이 날 하기"}</button>`)).join("")}</details>`
+              : "");
+        }
+        function drawTl() {
+          const end = add(from, span - 1),
+            x = (d) => ((num(d) - num(from)) / span) * 100,
+            q = $("find").value.trim().toLowerCase();
+          $("zoom").innerHTML = [
+            [14, "2주"],
+            [35, "5주"],
+            [84, "12주"],
+          ]
+            .map(([n, l]) => `<button data-k="z${n}" data-zoom="${n}" aria-pressed="${n === span}">${l}</button>`)
+            .join(" ");
+          let g = "",
+            tk = "";
+          const step = span === 14 ? 2 : span === 35 ? 7 : 14;
+          for (let i = 0; i < span; i++) {
+            const d = add(from, i);
+            if (dow(d) === 6 && span < 80) g += `<i style="left:${x(d)}%;width:${200 / span}%"></i>`;
+            if (i % step === 0) tk += `<span style="left:${x(d)}%">${md(d)}</span>`;
+          }
+          if (T >= from && T <= end) g += `<i class="t" style="left:${x(T) + 50 / span}%"></i>`;
+          const lane = (p, id) => {
+            let a = live().filter(
+              (t) => (id ? t.projectId === id : !proj(t.projectId)) && (!q || (t.title + " " + (t.note || "")).toLowerCase().includes(q))
+            );
+            if (!a.length && (q || !id)) return "";
+            const dated = a
+              .filter((t) => t.start || t.plan || t.due)
+              .map((t) => {
+                const v = [t.start, t.plan, t.due].filter(Boolean).sort();
+                return { t, s: t.start || v[0], e: v[v.length - 1] };
+              })
+              .sort((m, n) => (m.s < n.s ? -1 : 1));
+            const inw = dated.filter((o) => o.e >= from && o.s <= end),
+              out = dated.length - inw.length,
+              none = a.filter((t) => !t.start && !t.plan && !t.due);
+            return (
+              `<div class="lane" style="--c:${col(p)}"><div><button class="pname" data-k="l${esc(id)}" ${id ? `data-proj="${esc(id)}"` : "disabled"}>${esc(p?.name || "기타")}</button>${id ? `<button class="plus" data-k="o${esc(id)}" data-proj="${esc(id)}" aria-label="${esc(p.name)} 이름 수정 또는 삭제">수정·삭제</button>` : ""}<button class="plus" data-k="a${esc(id)}" data-add="${esc(id)}">+ 할 일</button></div>` +
+              inw
+                .map(({ t, s, e }) => {
+                  const l = Math.max(0, x(s)),
+                    r = Math.min(100, x(e) + 100 / span);
+                  return `<button class="row" data-k="r${esc(t.id)}" data-edit="${esc(t.id)}" title="${esc(t.title)}"><span style="${l > 50 ? `right:${100 - r}%` : `left:${l}%;max-width:${100 - l}%`}">${esc(t.title)}${t.due ? ` <span class="${t.due < T ? "bad" : "soft"}" style="position:static">${t.due < T ? "지남 " : "~"}${md(t.due)}</span>` : ""}</span><u style="left:${l}%;width:${r - l}%"></u></button>`;
+                })
+                .join("") +
+              (none.length
+                ? `<div class="chips">${none.map((t) => `<button data-k="n${esc(t.id)}" data-edit="${esc(t.id)}">${esc(t.title)}</button>`).join("")}</div>`
+                : "") +
+              (out ? `<p class="soft">이 기간 밖에 ${out}개 더 있어요</p>` : "") +
+              (a.length ? "" : '<p class="soft">남은 할 일이 없어요</p>') +
+              "</div>"
+            );
+          };
+          const body =
+            P.filter((p) => !p.archived)
+              .map((p) => lane(p, p.id))
+              .join("") + lane(null, "");
+          $("tl").innerHTML =
+            `<div class="grid">${g}</div><div class="ticks">${tk}</div>` +
+            (body || `<p class="empty">${q ? "찾는 할 일이 없어요." : "프로젝트를 추가하면 여기에 줄이 하나씩 생겨요."}</p>`) +
+            '<p class="soft" style="padding-top:8px">빨간 선이 오늘이에요. 점선 칸은 아직 날짜가 없는 일이에요.</p>';
+          const dn = K.filter((t) => t.done && !proj(t.projectId)?.archived && (!q || t.title.toLowerCase().includes(q))).sort((a, b) =>
+              (a.doneOn || "") < (b.doneOn || "") ? 1 : -1
+            ),
+            ar = P.filter((p) => p.archived);
+          $("past").innerHTML =
+            (dn.length
+              ? `<details data-o="done" ${open.done ? "open" : ""}><summary>완료한 일 ${dn.length}개</summary>${dn
+                  .slice(0, 100)
+                  .map((t) => item(t))
+                  .join("")}</details>`
+              : "") +
+            (ar.length
+              ? `<details data-o="arch" ${open.arch ? "open" : ""}><summary>끝난 프로젝트 ${ar.length}개</summary>${ar.map((p) => `<div class="item"><button class="body" data-proj="${esc(p.id)}">${esc(p.name)}</button><button class="act" data-back="${esc(p.id)}">다시 꺼내기</button></div>`).join("")}</details>`
+              : "");
+        }
+
+        /* actions */
+        const get = (id) => K.find((t) => t.id === id),
+          change = (t, o, msg) => {
+            saveT({ ...t, ...o });
+            toast(msg, () => saveT(t));
+          };
+        function check(t) {
+          if (t.done) return change(t, { done: false, doneOn: "" }, "다시 할 일로 돌려놨어요");
+          if (t.repeat) {
+            const o = {};
+            const b = t.plan || t.due || T;
+            let n = t.repeat;
+            while (num(b) + n <= num(T)) n += t.repeat;
+            for (const k of ["plan", "due", "start"]) if (t[k]) o[k] = add(t[k], n);
+            if (!t.plan && !t.due) o.plan = add(b, n);
+            if (t.total) o.count = 0;
+            return change(t, o, `완료했어요. 다음은 ${md(add(b, n))}이에요`);
+          }
+          change(t, { done: true, doneOn: T }, "완료했어요");
+        }
+        document.addEventListener("change", (e) => {
+          const id = e.target.dataset?.check;
+          if (id) {
+            const t = get(id);
+            if (t) check(t);
+          }
+        });
+        document.addEventListener(
+          "toggle",
+          (e) => {
+            if (e.target.dataset?.o) open[e.target.dataset.o] = e.target.open;
+          },
+          true
+        );
+        document.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          const d = b.dataset;
+          if ("close" in d) return b.closest("dialog").close();
+          if (d.day) {
+            sel = d.day;
+            return render();
+          }
+          if (d.zoom) {
+            span = +d.zoom;
+            return render();
+          }
+          if (d.go) {
+            from = d.go === "0" ? mon(T) : add(from, +d.go * (span === 14 ? 7 : span === 35 ? 14 : 42));
+            if (d.go === "0") sel = T;
+            return render();
+          }
+          if (d.edit) return openT(get(d.edit));
+          if ("add" in d) return openT({ projectId: d.add });
+          if (d.proj) return openP(proj(d.proj));
+          if (d.back) {
+            const p = proj(d.back);
+            return put("projects/" + p.id, bare({ ...p, archived: false }));
+          }
+          if (d.inc) {
+            const t = get(d.inc);
+            return change(t, { count: (t.count || 0) + 1 }, `${(t.count || 0) + 1} / ${t.total}`);
+          }
+          if (d.move) return change(get(d.move), { plan: add(T, 1) }, "내일로 옮겼어요");
+          if (d.here) return change(get(d.here), { plan: sel }, `${md(sel)}에 하기로 했어요`);
+        });
+        const F = ["title", "projectId", "plan", "due", "start", "repeat", "total", "count", "note"];
+        function openT(t, draft) {
+          if (!t) return;
+          editing = t.id || null;
+          const v = draft || t;
+          for (const k of F) $("t-" + k).value = v[k] ?? "";
+          $("td-h").textContent = editing ? "할 일 고치기" : "새 할 일";
+          $("t-del").hidden = !editing;
+          $("t-err").hidden = true;
+          if (!$("td").open) $("td").showModal();
+        }
+        $("tf").onsubmit = (e) => {
+          e.preventDefault();
+          const o = {};
+          for (const k of F) o[k] = $("t-" + k).value.trim();
+          for (const k of ["repeat", "total", "count"]) o[k] = Math.max(0, Math.floor(+o[k] || 0));
+          const er = $("t-err");
+          if (!o.title || (o.start && o.due && o.start > o.due)) {
+            er.textContent = o.title ? "시작일이 마감일보다 늦어요." : "할 일을 적어주세요.";
+            er.hidden = false;
+            return;
+          }
+          if (!db) {
+            er.textContent = "저장소에 연결되지 않아 저장할 수 없어요.";
+            er.hidden = false;
+            return;
+          }
+          const old = editing && get(editing);
+          saveT({ done: false, doneOn: "", ...(old || {}), ...o, id: editing || newId() });
+          $("td").close();
+        };
+        $("t-del").onclick = () => {
+          const t = get(editing);
+          $("td").close();
+          if (!t) return;
+          put("tasks/" + t.id, null);
+          toast("삭제했어요", () => saveT(t));
+        };
+        $("quick").onsubmit = (e) => {
+          e.preventDefault();
+          const title = $("q-title").value.trim();
+          if (!title) return $("q-title").focus();
+          if (!db || state !== "ok") return toast("아직 연결 중이에요. 잠시 뒤 다시 해주세요.");
+          saveT({
+            id: newId(),
+            title,
+            projectId: $("q-proj").value,
+            plan: $("q-plan").value,
+            due: "",
+            start: "",
+            repeat: 0,
+            total: 0,
+            count: 0,
+            note: "",
+            done: false,
+            doneOn: "",
+          });
+          $("q-title").value = "";
+          $("q-title").focus();
+        };
+        $("find").oninput = () => state === "ok" && drawTl();
+        $("cols").innerHTML = COL.map(
+          (c, i) => `<label style="--c:${c}"><input type="radio" name="c" id="p-c${i}" value="${c}" aria-label="색 ${i + 1}"></label>`
+        ).join("");
+        function openP(p) {
+          pedit = p?.id || null;
+          $("pd-h").textContent = p ? "프로젝트 고치기" : "새 프로젝트";
+          $("p-name").value = p?.name || "";
+          const c = p ? col(p) : COL[P.length % COL.length];
+          for (const r of $("cols").querySelectorAll("input")) r.checked = r.value === c;
+          $("p-more").hidden = !p;
+          $("p-arch").hidden = !!p?.archived;
+          $("p-warn").hidden = true;
+          $("p-del").textContent = "삭제";
+          $("pd").showModal();
+        }
+        $("new-proj").onclick = () => openP(null);
+        $("pf").onsubmit = (e) => {
+          e.preventDefault();
+          const name = $("p-name").value.trim();
+          if (!name) return;
+          if (!db) return toast("저장소에 연결되지 않아 저장할 수 없어요.");
+          const old = pedit && proj(pedit);
+          put("projects/" + (pedit || newId()), {
+            order: P.length ? Math.max(...P.map((p) => p.order || 0)) + 1 : 1,
+            archived: false,
+            ...(old ? bare(old) : {}),
+            name,
+            color: $("cols").querySelector(":checked").value,
+          });
+          $("pd").close();
+        };
+        $("p-del").onclick = () => {
+          const p = proj(pedit);
+          if (!p) return $("pd").close();
+          const a = K.filter((t) => t.projectId === p.id),
+            w = $("p-warn");
+          if (a.length && w.hidden) {
+            w.textContent = `이 프로젝트의 할 일 ${a.length}개(완료한 일 포함)도 함께 지워져요.`;
+            w.hidden = false;
+            $("p-del").textContent = "모두 삭제";
+            return;
+          }
+          $("pd").close();
+          if (!db) return toast("저장소에 연결되지 않아 삭제할 수 없어요.");
+          for (const t of a) put("tasks/" + t.id, null);
+          put("projects/" + p.id, null);
+          toast(`'${p.name}' 프로젝트를 삭제했어요`, () => {
+            put("projects/" + p.id, bare(p));
+            a.forEach(saveT);
+          });
+        };
+        $("p-arch").onclick = () => {
+          const p = proj(pedit);
+          $("pd").close();
+          put("projects/" + p.id, bare({ ...p, archived: true }));
+          toast("끝난 프로젝트로 보냈어요", () => put("projects/" + p.id, bare(p)));
+        };
+
+        /* start */
+        const roll = () => {
+          const n = now();
+          if (n !== T) {
+            if (sel === T) sel = n;
+            T = n;
+            render();
+          }
+        };
+        setInterval(roll, 60000);
+        document.addEventListener("visibilitychange", roll);
+        const say = (m) => ($("sum").textContent = m);
+        function start() {
+          document.body.className = "";
+          db = store;
+          state = "ok";
+          $("q-plan").value = T;
+          store.watch("projects", (a) => (P = a.sort((x, y) => (x.order || 0) - (y.order || 0))));
+          store.watch("tasks", (a) => {
+            K = a;
+            render();
+          });
+          emit();
+          sync();
+          setInterval(() => document.visibilityState === "visible" && sync(), 60000);
+          document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && sync());
+          addEventListener("online", sync);
+          addEventListener("beforeunload", (e) => dirty() && e.preventDefault());
+        }
+
+        /* password screen */
+        for (const [box, ids] of [
+          ["u-show", ["u-pw"]],
+          ["s-show", ["s-pw", "s-pw2"]],
+          ["n-show", ["n-pw", "n-pw2"]],
+        ])
+          $(box).onchange = (e) => ids.forEach((i) => $(i).classList.toggle("mask", !e.target.checked));
+        const err = (id, m) => {
+          $(id).textContent = m;
+          $(id).hidden = !m;
+        };
+        const hold = (form, on, label) => {
+          const b = form.querySelector("button.main");
+          b.disabled = on;
+          b.textContent = label;
+        };
+        const badPw = (a, b) =>
+          a.length < 12 ? "비밀번호는 12자 이상으로 해주세요." : a.normalize("NFC") !== b.normalize("NFC") ? "비밀번호 두 개가 서로 달라요." : "";
+        const newKey = async (pw) => {
+          const t = b64(crypto.getRandomValues(new Uint8Array(16)));
+          return [await derive(pw, t, ROUNDS), t];
+        };
+        let vault = null;
+        const gate = async () => {
+          try {
+            vault = await readVault();
+            $("g-msg").hidden = true;
+            $(vault ? "unlock" : "setup").hidden = false;
+            $(vault ? "u-pw" : "s-pw").focus();
+          } catch {
+            $("g-msg").textContent = "불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해주세요.";
+          }
+        };
+        $("unlock").onsubmit = async (e) => {
+          e.preventDefault();
+          const pw = $("u-pw").value;
+          if (!pw) return $("u-pw").focus();
+          err("u-err", "");
+          hold(e.target, true, "여는 중이에요");
+          try {
+            const k = await derive(pw, vault.v.salt, vault.v.rounds),
+              o = await unseal(vault.v, k);
+            key = k;
+            ({ salt, rounds } = vault.v);
+            sha = vault.sha;
+            token = o.token;
+            data = base = { projects: o.projects, tasks: o.tasks };
+            try {
+              const p = await unseal(JSON.parse(localStorage.getItem(PEND)), k); // changes that had not been saved
+              data = merge(p.base, p.data, base);
+            } catch {}
+            $("u-pw").value = "";
+            start();
+          } catch {
+            err("u-err", "비밀번호가 맞지 않아요. 한글과 영어 입력 상태를 확인해주세요.");
+            hold(e.target, false, "열기");
+          }
+        };
+        $("setup").onsubmit = async (e) => {
+          e.preventDefault();
+          const pw = $("s-pw").value,
+            m = badPw(pw, $("s-pw2").value) || ($("s-key").value.trim() ? "" : "GitHub 저장 키를 넣어주세요.");
+          err("s-err", m);
+          if (m) return;
+          let first = blank();
+          const f = $("s-file").files[0];
+          if (f)
+            try {
+              first = clean(await f.text());
+            } catch {
+              return err("s-err", "플래너 백업 파일이 아니에요. 다른 파일을 골라주세요.");
+            }
+          hold(e.target, true, "설정하는 중이에요");
+          try {
+            token = $("s-key").value.trim();
+            try {
+              await gh("/git/ref/heads/data");
+            } catch (x) {
+              if (x.status !== 404) throw x;
+              const r = await gh("/git/ref/heads/main");
+              await gh("/git/refs", { method: "POST", body: JSON.stringify({ ref: "refs/heads/data", sha: r.object.sha }) });
+            }
+            if (await readVault()) throw Object.assign(new Error("exists"), { status: "exists" });
+            [key, salt] = await newKey(pw);
+            rounds = ROUNDS;
+            data = first;
+            sha = null;
+            await writeVault();
+            for (const i of ["s-pw", "s-pw2", "s-key"]) $(i).value = "";
+            start();
+          } catch (x) {
+            token = "";
+            hold(e.target, false, "설정 끝내기");
+            err(
+              "s-err",
+              x.status === "exists"
+                ? "이미 설정이 끝난 플래너예요. 새로고침해서 비밀번호로 열어주세요."
+                : x.status === 401
+                  ? "저장 키가 맞지 않아요. 전체를 다시 복사해 넣어주세요."
+                  : x.status === 403 || x.status === 404
+                    ? "이 키로는 저장할 수 없어요. planner 저장소를 고르고 Contents를 Read and write로 했는지 확인해주세요."
+                    : "설정하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요."
+            );
+          }
+        };
+        $("lock").onclick = async () => {
+          clearTimeout(wait);
+          await busy;
+          if (dirty()) await sync();
+          if (dirty()) return toast("아직 저장되지 않은 내용이 있어요. 인터넷 연결을 확인해주세요.");
+          location.reload();
+        };
+        $("opt").onclick = () => {
+          for (const i of ["n-pw", "n-pw2", "n-key"]) $(i).value = "";
+          err("n-err", "");
+          $("set").showModal();
+        };
+        $("sf").onsubmit = async (e) => {
+          e.preventDefault();
+          const pw = $("n-pw").value,
+            nk = $("n-key").value.trim();
+          if (!pw && !nk) return err("n-err", "바꿀 내용을 적어주세요.");
+          const m = pw ? badPw(pw, $("n-pw2").value) : "";
+          err("n-err", m);
+          if (m) return;
+          hold(e.target, true, "저장 중이에요");
+          clearTimeout(wait);
+          await busy;
+          const old = [token, key, salt, rounds];
+          let done;
+          busy = new Promise((ok) => (done = ok));
+          try {
+            if (nk) token = nk;
+            await pull();
+            if (pw) {
+              [key, salt] = await newKey(pw);
+              rounds = ROUNDS;
+            }
+            await writeVault();
+            localStorage.removeItem(PEND);
+            status("모두 저장됐어요");
+            for (const i of ["n-pw", "n-pw2", "n-key"]) $(i).value = "";
+            $("set").close();
+            toast("바꿨어요");
+          } catch (x) {
+            [token, key, salt, rounds] = old;
+            err("n-err", x.status === 401 || x.status === 403 || x.status === 404 ? "이 키로는 저장할 수 없어요. 키와 권한을 확인해주세요." : why(x));
+          }
+          busy = null;
+          done();
+          hold(e.target, false, "저장");
+        };
+
+        /* backup file: save and load */
+        $("save").onclick = () => {
+          const u = URL.createObjectURL(new Blob([JSON.stringify({ planner: 1, ...load() }, null, 1)], { type: "application/json" })),
+            l = document.createElement("a");
+          l.href = u;
+          l.download = `planner-backup-${T}.json`;
+          l.click();
+          setTimeout(() => URL.revokeObjectURL(u), 5000);
+        };
+        $("load").onclick = () => $("file").click();
+        const day = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(num(v)) ? v : ""),
+          int = (v) => Math.max(0, Math.floor(+v || 0)),
+          text = (v) => String(v ?? "").slice(0, 5000);
+        const clean = (t) => {
+          const d = JSON.parse(t),
+            n = blank(),
+            ok = (i) => /^[\w-]{1,80}$/.test(i) && i !== "__proto__";
+          if (d.planner !== 1 || !d.projects || !d.tasks) throw new Error("not a planner backup");
+          for (const [i, p] of Object.entries(d.projects))
+            if (ok(i))
+              n.projects[i] = {
+                name: text(p.name) || "이름 없음",
+                color: COL.includes(p.color) ? p.color : COL[6],
+                order: +p.order || 0,
+                archived: !!p.archived,
+              };
+          for (const [i, t] of Object.entries(d.tasks))
+            if (ok(i))
+              n.tasks[i] = {
+                title: text(t.title) || "이름 없음",
+                projectId: text(t.projectId),
+                plan: day(t.plan),
+                due: day(t.due),
+                start: day(t.start),
+                repeat: [1, 7].includes(+t.repeat) ? +t.repeat : 0,
+                total: int(t.total),
+                count: int(t.count),
+                note: text(t.note),
+                done: !!t.done,
+                doneOn: day(t.doneOn),
+              };
+          return n;
+        };
+        $("file").onchange = async (e) => {
+          const f = e.target.files[0];
+          if (!f || !db) return;
+          try {
+            const n = clean(await f.text()),
+              old = copy(data);
+            edit((c) => Object.assign(c, n));
+            toast(`프로젝트 ${Object.keys(n.projects).length}개, 할 일 ${Object.keys(n.tasks).length}개를 불러왔어요`, () =>
+              edit((c) => Object.assign(c, old))
+            );
+          } catch {
+            toast("불러올 수 없는 파일이에요. 플래너 백업 파일인지 확인해주세요.");
+          }
+          e.target.value = "";
+        };
+        gate();
+      }
+    </script>
+  </body>
+</html>
