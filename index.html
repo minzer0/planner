@@ -127,6 +127,19 @@
         --bad: #86091a;
         color: var(--ink);
       }
+      /* pastels need a darker edge on white */
+      [style*="--c:"] {
+        --line: light-dark(color-mix(in srgb, var(--c) 68%, #1f1019), var(--c));
+      }
+      .meter u,
+      .pname::before,
+      .row u,
+      #cols input {
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .row u.off {
+        box-shadow: none !important;
+      }
     </style>
   </head>
   <body class="locked">
@@ -367,7 +380,7 @@
         width: 22px;
         height: 22px;
         margin: 0;
-        border: 2.5px solid var(--c);
+        border: 2.5px solid var(--line);
         border-radius: 6px;
         cursor: pointer;
         display: grid;
@@ -380,7 +393,7 @@
         content: "";
         width: 6px;
         height: 11px;
-        border: solid #fff;
+        border: solid #1f1019;
         border-width: 0 2.5px 2.5px 0;
         transform: rotate(45deg) translate(-1px, -1px);
       }
@@ -403,7 +416,7 @@
       }
       .body i {
         font-style: normal;
-        color: light-dark(var(--c), color-mix(in srgb, var(--c) 50%, #fff));
+        color: light-dark(color-mix(in srgb, var(--c) 42%, #1f1019), var(--c));
         font-weight: 700;
       }
       .isdone b {
@@ -589,7 +602,7 @@
         .chips button {
           font-size: 14px;
           padding: 6px 12px;
-          border: 1.5px dashed var(--c);
+          border: 1.5px dashed var(--line);
           text-align: start;
           line-height: 1.35;
         }
@@ -997,7 +1010,11 @@
         };
         const $ = (i) => document.getElementById(i),
           esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-        const COL = ["#2468d8", "#d2362c", "#8244bd", "#0a8378", "#bf5a00", "#c8347f", "#6d6a5a"],
+        const COL = ["#ffcbe1", "#d6e5bd", "#f9e1a8", "#bcd8ec", "#dcccec", "#ffdab4"],
+          NOCOL = "#b9dfda", // tasks without a project
+          /* projects saved with the first palette take the nearest pastel */
+          WAS = { "#2468d8": 3, "#d2362c": 5, "#8244bd": 4, "#0a8378": 1, "#bf5a00": 2, "#c8347f": 0, "#6d6a5a": 2 },
+          shade = (c) => (COL.includes(c) ? c : COL[WAS[c]] || NOCOL),
           WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
           MN = "January February March April May June July August September October November December".split(" ");
         const num = (s) => Date.parse(s + "T00:00:00Z") / 864e5,
@@ -1024,7 +1041,7 @@
           open = {},
           state = "load";
         const proj = (id) => P.find((p) => p.id === id),
-          col = (p) => (COL.includes(p?.color) ? p.color : COL[6]);
+          col = (p) => shade(p?.color);
         const live = () => K.filter((t) => !t.done && !proj(t.projectId)?.archived);
 
         /* saving: one write at a time per document */
@@ -1730,7 +1747,7 @@
             if (ok(i))
               n.projects[i] = {
                 name: text(p.name) || "Untitled",
-                color: COL.includes(p.color) ? p.color : COL[6],
+                color: COL.includes(shade(p.color)) ? shade(p.color) : COL[0],
                 order: +p.order || 0,
                 archived: !!p.archived,
               };
