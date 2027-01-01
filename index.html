@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>프로젝트 플래너</title>
+    <title>Planner</title>
     <meta name="robots" content="noindex,nofollow" />
     <meta
       http-equiv="Content-Security-Policy"
@@ -13,19 +13,19 @@
     <meta name="description" content="프로젝트별 마감일과 오늘 할 일을 한눈에 보는 플래너" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffd83a'/%3E%3Cpath d='M7 10h12M11 16h14M7 22h9' stroke='%2317160f' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌱%3C/text%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" />
     <style>
       :root {
         color-scheme: light dark;
-        --bg: light-dark(#fff, #15140f);
-        --ink: light-dark(#17160f, #f4f0df);
-        --soft: light-dark(#66634f, #b0ab94);
-        --rule: light-dark(#dedbcd, #3a3728);
-        --band: light-dark(#ffd83a, #3b3205);
-        --panel: light-dark(#fff, #221f14);
-        --wk: light-dark(#f6f4ea, #1d1b13);
+        --bg: light-dark(#fff, #10151a);
+        --ink: light-dark(#10202c, #edf4f9);
+        --soft: light-dark(#526471, #a3b3bf);
+        --rule: light-dark(#d5e0e8, #2b3843);
+        --band: light-dark(#9bd7fb, #9bd7fb);
+        --panel: light-dark(#fff, #1a222a);
+        --wk: light-dark(#f0f6fa, #171e25);
         --bad: light-dark(#c32217, #ff8a7a);
       }
       :root[data-theme="light"] {
@@ -119,6 +119,12 @@
           animation: none !important;
           transition: none !important;
         }
+      }
+      /* the sky-blue areas keep dark text and white boxes in both themes */
+      header,
+      #gate {
+        color-scheme: light;
+        color: var(--ink);
       }
     </style>
   </head>
