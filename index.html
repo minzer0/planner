@@ -684,6 +684,7 @@
       }
       .foot {
         display: flex;
+        justify-content: flex-end;
         flex-wrap: wrap;
         gap: 8px;
       }
@@ -721,6 +722,9 @@
       }
       #tf .half {
         position: relative;
+      }
+      #tf .blank::-webkit-datetime-edit {
+        opacity: 0;
       }
       #tf .none {
         opacity: 0.4;
@@ -1236,7 +1240,8 @@
           const move = (t) => `<button class="act" data-k="m${esc(t.id)}" data-move="${esc(t.id)}">Tomorrow</button>`;
           const none = live().filter((t) => !t.plan && !t.due && !t.start && !t.repeat);
           const a =
-            sec("Overdue", r.late, (t) => item(t)) + sec("To do", r.todo, (t) => item(t, sel === T && t.due !== T && !t.repeat && !t.start ? move(t) : ""));
+            sec("Overdue", r.late, (t) => item(t)) +
+            sec("To do", r.todo, (t) => item(t, sel === T && t.due !== T && !t.repeat && !t.start ? move(t) : ""));
           $("day").innerHTML =
             `<h2>${sel === T ? "Today" : WD[dow(sel)] + " " + md(sel)}</h2>` +
             (a ||
@@ -1423,6 +1428,7 @@
           for (const b of document.querySelectorAll(".clr")) {
             const e = $(b.dataset.clear),
               no = !e.value;
+            e.classList.toggle("blank", no && document.activeElement !== e); // hide the browser's faded date until it is clicked
             if (b.disabled === no) continue;
             b.disabled = no;
             b.textContent = no ? "Not set" : "Clear";
@@ -1430,6 +1436,7 @@
           }
         };
         setInterval(() => $("td").open && emptyDates(), 300);
+        for (const n of ["focusin", "focusout"]) $("tf").addEventListener(n, () => setTimeout(emptyDates));
         function openT(t, draft) {
           if (!t) return;
           editing = t.id || null;
