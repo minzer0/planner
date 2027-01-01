@@ -593,6 +593,48 @@
         .row u.off {
           background: light-dark(#cdc7ca, #6c666a);
         }
+        .row u.late {
+          background: repeating-linear-gradient(135deg, var(--bad) 0 5px, color-mix(in srgb, var(--bad) 55%, var(--bg)) 5px 10px);
+          box-shadow: none;
+        }
+        .row u.wait {
+          opacity: 0.45;
+        }
+        .fin {
+          padding-bottom: 10px;
+        }
+        .fin h3 {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 14px;
+        }
+        .fin h3::before {
+          content: "";
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          background: var(--c);
+        }
+        .fin > div {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0 14px;
+          padding-left: 16px;
+        }
+        .fin button {
+          min-height: 32px;
+          padding: 2px 0;
+          border: 0;
+          background: none;
+          font-size: 14px;
+          line-height: 1.35;
+          text-align: start;
+          color: var(--soft);
+        }
+        .fin button span {
+          font-size: 13px;
+        }
         .chips {
           display: flex;
           flex-wrap: wrap;
@@ -1253,6 +1295,9 @@
               ? `<details data-o="none" ${open.none === false ? "" : "open"}><summary>No date yet (${none.length})</summary>${none.map((t) => item(t, `<button class="act" data-k="h${esc(t.id)}" data-here="${esc(t.id)}">${sel === T ? "Do today" : "Do this day"}</button>`)).join("")}</details>`
               : "");
         }
+        /* a finished task leaves the timeline the day after its deadline (or the day after it was done, if later) */
+        const lastDay = (t) => [t.due || t.plan || t.start || "", t.doneOn || ""].sort()[1];
+        const gone = (t) => t.done && lastDay(t) < T;
         function drawTl() {
           const end = add(from, span - 1),
             x = (d) => ((num(d) - num(from)) / span) * 100,
@@ -1274,12 +1319,13 @@
           }
           if (T >= from && T <= end) g += `<i class="t" style="left:${x(T) + 50 / span}%"></i>`;
           const lane = (p, id) => {
-            let a = K.filter(
+            const all = K.filter(
               (t) =>
                 !proj(t.projectId)?.archived &&
                 (id ? t.projectId === id : !proj(t.projectId)) &&
                 (!q || (t.title + " " + (t.note || "")).toLowerCase().includes(q))
             );
+            const a = all.filter((t) => !gone(t));
             if (!a.length && (q || !id)) return "";
             const dated = a
               .filter((t) => t.start || t.plan || t.due || t.repeat)
@@ -1295,34 +1341,34 @@
                 return { t, s: t.start || v[0], e: v[v.length - 1], dl: t.due };
               })
               .sort((m, n) => (m.s < n.s ? -1 : 1));
-            const inw = dated.filter((o) => (o.e >= from && o.s <= end) || o.past?.length),
+            /* unfinished work past its date stays on the chart, stretched to today */
+            for (const o of dated) o.tail = !o.t.done && o.e < T;
+            const inw = dated.filter((o) => ((o.tail ? T : o.e) >= from && o.s <= end) || o.past?.length),
               out = dated.filter((o) => !o.t.done && !inw.includes(o)).length,
-              none = a
-                .filter((t) => !t.start && !t.plan && !t.due && !t.repeat && (!t.done || (t.doneOn >= from && t.doneOn <= end)))
-                .sort((m, n) => !!m.done - !!n.done),
+              none = a.filter((t) => !t.start && !t.plan && !t.due && !t.repeat).sort((m, n) => !!m.done - !!n.done),
               left = a.some((t) => !t.done);
             return (
               `<div class="lane" style="--c:${col(p)}"><div><button class="pname" data-k="l${esc(id)}" ${id ? `data-proj="${esc(id)}"` : "disabled"}>${esc(p?.name || "Other")}</button>${id ? `<button class="plus" data-k="o${esc(id)}" data-proj="${esc(id)}" aria-label="${esc(p.name)}: rename or delete">Edit</button>` : ""}<button class="plus" data-k="a${esc(id)}" data-add="${esc(id)}">+ Task</button></div>` +
               inw
-                .map(({ t, s, e, dl, past = [] }) => {
-                  const here = e >= from && s <= end,
+                .map(({ t, s, e, dl, tail, past = [] }) => {
+                  const here = (tail ? T : e) >= from && s <= end,
                     bar = (a, b, c) => {
                       const l = Math.max(0, x(a));
                       return `<u class="${c}" style="left:${l}%;width:${Math.min(100, x(b) + 100 / span) - l}%"></u>`;
                     },
                     at = here ? s : past[past.length - 1],
                     l = Math.max(0, x(at)),
-                    r = Math.min(100, x(here ? e : at) + 100 / span),
+                    r = Math.min(100, x(here ? (tail ? T : e) : at) + 100 / span),
                     late = !t.done && dl && dl < T,
                     when = t.done ? "(Done" + (t.doneOn ? " " + md(t.doneOn) : "") + ")" : dl ? (late ? "overdue " : "~") + md(dl) : "";
-                  return `<button class="row ${t.done ? "off" : ""}" data-k="r${esc(t.id)}" data-edit="${esc(t.id)}" title="${esc(t.title)}"><span style="${l > 50 ? `right:${100 - r}%` : `left:${l}%;max-width:${100 - l}%`}">${esc(t.title)}${when ? ` <span class="${late ? "bad" : "soft"}" style="position:static">${when}</span>` : ""}</span>${past.map((d) => bar(d, d, "off")).join("")}${here ? bar(s, e, t.done ? "off" : "") : ""}</button>`;
+                  return `<button class="row ${t.done ? "off" : ""}" data-k="r${esc(t.id)}" data-edit="${esc(t.id)}" title="${esc(t.title)}"><span style="${l > 50 ? `right:${100 - r}%` : `left:${l}%;max-width:${100 - l}%`}">${esc(t.title)}${when ? ` <span class="${late ? "bad" : "soft"}" style="position:static">${when}</span>` : ""}</span>${past.map((d) => bar(d, d, "off")).join("")}${here && e >= from ? bar(s, e, t.done ? "off" : "") : ""}${here && tail ? bar(add(e, 1) > from ? add(e, 1) : from, T < end ? T : end, late ? "late" : "wait") : ""}</button>`;
                 })
                 .join("") +
               (none.length
                 ? `<div class="chips">${none.map((t) => `<button class="${t.done ? "off" : ""}" data-k="n${esc(t.id)}" data-edit="${esc(t.id)}">${esc(t.title)}${t.done ? ` (Done ${md(t.doneOn)})` : ""}</button>`).join("")}</div>`
                 : "") +
               (out ? `<p class="soft">${out} more outside these dates</p>` : "") +
-              (left ? "" : `<p class="soft">${a.length ? "All done" : "No tasks yet"}</p>`) +
+              (left ? "" : `<p class="soft">${all.length ? "All done" : "No tasks yet"}</p>`) +
               "</div>"
             );
           };
@@ -1333,11 +1379,26 @@
           $("tl").innerHTML =
             `<div class="grid">${g}</div><div class="ticks">${tk}</div>` +
             (body || `<p class="empty">${q ? "No matching tasks." : "Add a project and it gets its own lane here."}</p>`) +
-            '<p class="soft" style="padding-top:8px">The red line is today. Grey means done. Dashed boxes have no date yet.</p>';
+            '<p class="soft" style="padding-top:8px">The red line is today. Grey means done, a red tail means overdue. Dashed boxes have no date yet.</p>';
           const ar = P.filter((p) => p.archived);
-          $("past").innerHTML = ar.length
-            ? `<details data-o="arch" ${open.arch ? "open" : ""}><summary>Archived projects (${ar.length})</summary>${ar.map((p) => `<div class="item"><button class="body" data-proj="${esc(p.id)}">${esc(p.name)}</button><button class="act" data-back="${esc(p.id)}">Restore</button></div>`).join("")}</details>`
-            : "";
+          const fin = K.filter(
+            (t) => gone(t) && !proj(t.projectId)?.archived && (!q || (t.title + " " + (t.note || "")).toLowerCase().includes(q))
+          ).sort((m, n) => (m.doneOn < n.doneOn ? 1 : -1));
+          const finOf = (p) => {
+            const l = fin.filter((t) => (p ? t.projectId === p.id : !proj(t.projectId)));
+            return l.length
+              ? `<div class="fin" style="--c:${col(p)}"><h3>${esc(p?.name || "Other")} <span class="soft">${l.length}</span></h3><div>${l.map((t) => `<button data-k="f${esc(t.id)}" data-edit="${esc(t.id)}">${esc(t.title)} <span class="soft">${t.doneOn ? md(t.doneOn) : ""}</span></button>`).join("")}</div></div>`
+              : "";
+          };
+          $("past").innerHTML =
+            (fin.length
+              ? `<details data-o="fin" ${open.fin || q ? "open" : ""}><summary>Finished tasks (${fin.length})</summary>${P.filter((p) => !p.archived)
+                  .map(finOf)
+                  .join("")}${finOf(null)}</details>`
+              : "") +
+            (ar.length
+              ? `<details data-o="arch" ${open.arch ? "open" : ""}><summary>Archived projects (${ar.length})</summary>${ar.map((p) => `<div class="item"><button class="body" data-proj="${esc(p.id)}">${esc(p.name)}</button><button class="act" data-back="${esc(p.id)}">Restore</button></div>`).join("")}</details>`
+              : "");
         }
 
         /* actions */
@@ -1382,7 +1443,7 @@
         document.addEventListener(
           "toggle",
           (e) => {
-            if (e.target.dataset?.o) open[e.target.dataset.o] = e.target.open;
+            if (e.target.dataset?.o && !(e.target.dataset.o === "fin" && $("find").value.trim())) open[e.target.dataset.o] = e.target.open;
           },
           true
         );
