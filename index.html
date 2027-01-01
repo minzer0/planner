@@ -606,6 +606,10 @@
           text-align: start;
           line-height: 1.35;
         }
+        .chips .off {
+          border-color: light-dark(#b5aeb2, #6c666a);
+          color: light-dark(#8a8287, #918a8f);
+        }
       </style>
       <section aria-label="Project timeline">
         <div class="bar">
@@ -1273,7 +1277,7 @@
             );
             if (!a.length && (q || !id)) return "";
             const dated = a
-              .filter((t) => t.start || t.plan || t.due || t.repeat || (t.done && t.doneOn))
+              .filter((t) => t.start || t.plan || t.due || t.repeat)
               .map((t) => {
                 if (t.repeat) {
                   const e = endOf(t) || (t.done ? t.doneOn : ""),
@@ -1283,13 +1287,14 @@
                     : { t, s: o, e: o, dl: o, past: [...new Set(logOf(t).map((d) => roundOf(t, d)))].filter((d) => d && d >= from && d <= end) };
                 }
                 const v = [t.start, t.plan, t.due].filter(Boolean).sort();
-                if (!v.length) v.push(t.doneOn);
                 return { t, s: t.start || v[0], e: v[v.length - 1], dl: t.due };
               })
               .sort((m, n) => (m.s < n.s ? -1 : 1));
             const inw = dated.filter((o) => (o.e >= from && o.s <= end) || o.past?.length),
               out = dated.filter((o) => !o.t.done && !inw.includes(o)).length,
-              none = a.filter((t) => !t.done && !t.start && !t.plan && !t.due && !t.repeat),
+              none = a
+                .filter((t) => !t.start && !t.plan && !t.due && !t.repeat && (!t.done || (t.doneOn >= from && t.doneOn <= end)))
+                .sort((m, n) => !!m.done - !!n.done),
               left = a.some((t) => !t.done);
             return (
               `<div class="lane" style="--c:${col(p)}"><div><button class="pname" data-k="l${esc(id)}" ${id ? `data-proj="${esc(id)}"` : "disabled"}>${esc(p?.name || "Other")}</button>${id ? `<button class="plus" data-k="o${esc(id)}" data-proj="${esc(id)}" aria-label="${esc(p.name)}: rename or delete">Edit</button>` : ""}<button class="plus" data-k="a${esc(id)}" data-add="${esc(id)}">+ Task</button></div>` +
@@ -1309,7 +1314,7 @@
                 })
                 .join("") +
               (none.length
-                ? `<div class="chips">${none.map((t) => `<button data-k="n${esc(t.id)}" data-edit="${esc(t.id)}">${esc(t.title)}</button>`).join("")}</div>`
+                ? `<div class="chips">${none.map((t) => `<button class="${t.done ? "off" : ""}" data-k="n${esc(t.id)}" data-edit="${esc(t.id)}">${esc(t.title)}${t.done ? ` (Done ${md(t.doneOn)})` : ""}</button>`).join("")}</div>`
                 : "") +
               (out ? `<p class="soft">${out} more outside these dates</p>` : "") +
               (left ? "" : `<p class="soft">${a.length ? "All done" : "No tasks yet"}</p>`) +
