@@ -1010,10 +1010,24 @@
         };
         const $ = (i) => document.getElementById(i),
           esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-        const COL = ["#ffcbe1", "#d6e5bd", "#f9e1a8", "#bcd8ec", "#dcccec", "#ffdab4"],
-          NOCOL = "#b9dfda", // tasks without a project
-          /* projects saved with the first palette take the nearest pastel */
-          WAS = { "#2468d8": 3, "#d2362c": 5, "#8244bd": 4, "#0a8378": 1, "#bf5a00": 2, "#c8347f": 0, "#6d6a5a": 2 },
+        const COL = ["#fe88b1", "#f89c74", "#f6cf71", "#c9db74", "#87c55f", "#66c5cc", "#9eb9f3", "#dcb0f2"],
+          NOCOL = "#e2d5cf", // tasks without a project
+          /* projects saved with an earlier palette take the nearest colour */
+          WAS = {
+            "#ffcbe1": 0,
+            "#ffdab4": 1,
+            "#f9e1a8": 2,
+            "#d6e5bd": 4,
+            "#bcd8ec": 6,
+            "#dcccec": 7,
+            "#c8347f": 0,
+            "#d2362c": 1,
+            "#bf5a00": 2,
+            "#6d6a5a": 3,
+            "#0a8378": 5,
+            "#2468d8": 6,
+            "#8244bd": 7,
+          },
           shade = (c) => (COL.includes(c) ? c : COL[WAS[c]] || NOCOL),
           WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
           MN = "January February March April May June July August September October November December".split(" ");
@@ -1488,7 +1502,7 @@
           pedit = p?.id || null;
           $("pd-h").textContent = p ? "Edit project" : "New project";
           $("p-name").value = p?.name || "";
-          const c = p ? col(p) : COL[P.length % COL.length];
+          const c = p ? col(p) : COL.find((c) => !P.some((o) => !o.archived && col(o) === c)) || COL[P.length % COL.length];
           for (const r of $("cols").querySelectorAll("input")) r.checked = r.value === c;
           $("p-more").hidden = !p;
           $("p-arch").hidden = !!p?.archived;
