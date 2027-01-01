@@ -215,7 +215,7 @@
       }
     </style>
     <div id="gate">
-      <form id="unlock" hidden>
+      <form id="unlock" novalidate hidden>
         <h1 class="logo">Planner</h1>
         <label
           >Password<input
@@ -231,7 +231,7 @@
         <p id="u-err" class="bad" role="alert" hidden></p>
         <button class="main">Unlock</button>
       </form>
-      <form id="setup" hidden>
+      <form id="setup" novalidate hidden>
         <h1>First-time setup</h1>
         <p>You only do this once. After that, your password opens it on any device.</p>
         <label
@@ -331,7 +331,7 @@
           <h1 id="date"></h1>
           <p id="sum" role="status"></p>
         </div>
-        <form id="quick">
+        <form id="quick" novalidate>
           <input id="q-title" aria-label="New task" placeholder="Add a task and press Enter" autocomplete="off" /><select
             id="q-proj"
             aria-label="Project"
@@ -812,7 +812,7 @@
       }
     </style>
     <dialog id="td" aria-labelledby="td-h">
-      <form id="tf">
+      <form id="tf" novalidate>
         <h2 id="td-h">Task</h2>
         <label>Task<input id="t-title" required autocomplete="off" /></label>
         <label>Project<select id="t-projectId"></select></label>
@@ -854,7 +854,7 @@
       </form>
     </dialog>
     <dialog id="pd" aria-labelledby="pd-h">
-      <form id="pf">
+      <form id="pf" novalidate>
         <h2 id="pd-h">Project</h2>
         <label>Name<input id="p-name" required autocomplete="off" /></label>
         <fieldset id="cols" aria-label="Colour"></fieldset>
@@ -866,7 +866,7 @@
       </form>
     </dialog>
     <dialog id="set" aria-labelledby="set-h">
-      <form id="sf">
+      <form id="sf" novalidate>
         <h2 id="set-h">Password and key</h2>
         <p class="soft">Fill in only what you want to change.</p>
         <label>New password<input id="n-pw" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
